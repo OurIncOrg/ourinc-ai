@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+packages/*/node_modules/
+
+# Build outputs
+dist/
+.next/
+out/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Database (local dev only — do not commit)
+server/data.db
+server/data.db-shm
+server/data.db-wal
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+*.local
+.vite/
+
+# Logs
+*.log
+npm-debug.log*

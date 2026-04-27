@@ -1,0 +1,49 @@
+{
+  "name": "@ourinc/mcp-skills",
+  "version": "1.0.0",
+  "description": "622 AI skills as MCP tools — instant access to expert AI instructions for every profession in Claude Desktop, Claude Code, Cursor, Windsurf, and any MCP-compatible editor",
+  "type": "module",
+  "bin": {
+    "ourinc-mcp": "./bin/ourinc-mcp.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "data/skills.json"
+  ],
+  "scripts": {
+    "sync": "node ../../scripts/sync-skills.mjs",
+    "prepublishOnly": "node ../../scripts/sync-skills.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "cursor",
+    "windsurf",
+    "ai",
+    "skills",
+    "prompt",
+    "llm",
+    "productivity",
+    "anthropic"
+  ],
+  "author": "OurInc <hello@ourinc.com>",
+  "license": "MIT",
+  "homepage": "https://skills.ourinc.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ourinc/ai-skills.git",
+    "directory": "packages/mcp-skills"
+  },
+  "bugs": {
+    "url": "https://github.com/ourinc/ai-skills/issues"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "zod": "^3.25.0"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "name": "ourinc-ai-glossary",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "OurInc AI Glossary — a browsable catalog of Claude skills with structured inputs, outputs, examples, and ready-to-paste prompts.",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "predev": "lsof -ti:3000 -ti:3001 | xargs kill -9 2>/dev/null; true",
+    "dev": "concurrently -k -n API,UI -c cyan,green \"node server/index.js\" \"next dev\"",
+    "dev:ui": "next dev",
+    "dev:api": "node server/index.js",
+    "build": "next build",
+    "start": "next start",
+    "preview": "vite preview --host",
+    "sync-skills": "node scripts/sync-skills.mjs",
+    "publish:mcp": "node scripts/sync-skills.mjs && npm publish --workspace=packages/mcp-skills --access=public",
+    "enrich": "node scripts/enrich-meta.mjs",
+    "enrich:test": "node scripts/enrich-meta.mjs --limit 3",
+    "enrich:skill": "node scripts/enrich-meta.mjs --skill"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.91.1",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^12.9.0",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "framer-motion": "^12.38.0",
+    "jsonwebtoken": "^9.0.3",
+    "lucide-react": "^0.460.0",
+    "next": "^15.5.15",
+    "node-cron": "^4.2.1",
+    "nodemailer": "^8.0.6",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "stripe": "^22.1.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.2.1",
+    "vite": "^5.4.10"
+  }
+}
