@@ -6,7 +6,7 @@ import { useApp } from "../lib/useApp.js";
 import { LANGS } from "../lib/i18n.js";
 import AuthModal from "./AuthModal.jsx";
 
-export default function Navbar({ onHome, onAbout, onBrowse, onBlog, onRefs, onStats, currentView }) {
+export default function Navbar({ onHome, onAbout, onBrowse, onBlog, onRefs, onStats, onNews, onLearn, onCommunity, currentView }) {
   const { lang, setLang, theme, toggleTheme, t, user, logout } = useApp();
   const [showAuth, setShowAuth] = useState(false);
   const isBlog = currentView.startsWith("blog");
@@ -27,6 +27,30 @@ export default function Navbar({ onHome, onAbout, onBrowse, onBlog, onRefs, onSt
                 onClick={onBrowse}
               >
                 {t("nav.skills")}
+              </button>
+            </li>
+            <li>
+              <button
+                className={`navbar-link ${currentView === "news" ? "is-active" : ""}`}
+                onClick={onNews}
+              >
+                {t("nav.news")}
+              </button>
+            </li>
+            <li>
+              <button
+                className={`navbar-link ${currentView === "learn" ? "is-active" : ""}`}
+                onClick={onLearn}
+              >
+                {t("nav.learn")}
+              </button>
+            </li>
+            <li>
+              <button
+                className={`navbar-link ${currentView === "community" ? "is-active" : ""}`}
+                onClick={onCommunity}
+              >
+                {t("nav.community")}
               </button>
             </li>
             <li>

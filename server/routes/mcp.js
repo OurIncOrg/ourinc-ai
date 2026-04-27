@@ -21,20 +21,12 @@ import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
+import { cleanDesc, skillUrl, suggestSkill, buildPrompt, listRelated } from "../../packages/mcp-skills/src/tools.js";
 
 const DEFAULT_MODEL = "claude-sonnet-4-6";
+const STATS_API = "https://skills.ourinc.com/api/stats/top";
 const __dir = dirname(fileURLToPath(import.meta.url));
 const RAW   = JSON.parse(readFileSync(join(__dir, "../../src/data/skills.json"), "utf8"));
-
-function cleanDesc(raw = "") {
-  return raw.replace(/^\s*\|\s*/m, "").replace(/\n/g, " ").trim().slice(0, 200);
-}
-function toSlug(str) {
-  return str.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-}
-function skillUrl(s) {
-  return `https://skills.ourinc.com/skills/${toSlug(s.category)}/${toSlug(s.name)}`;
-}
 
 /** Build a fresh McpServer for each request (stateless). */
 function buildServer() {
@@ -147,7 +139,7 @@ function buildServer() {
       name: z.string().describe(
         "Skill name as returned by list_skills, e.g. 'code-review', 'docx', 'marketing-strategy'"
       ),
-      inputs: z.record(z.string()).optional().describe(
+      inputs: z.record(z.string(), z.string()).optional().describe(
         "Key-value pairs matching the skill's input fields, e.g. {\"language\":\"Python\",\"code\":\"def foo(): pass\"}. Call get_skill first to see the available input fields."
       ),
       model: z.string().optional().describe(`Claude model to use (default: ${DEFAULT_MODEL})`),
@@ -196,6 +188,72 @@ function buildServer() {
     }
   });
 
+  // ── suggest_skill ────────────────────────────────────────────────────────────
+  server.registerTool("suggest_skill", {
+    description: "Find the best skills for a task using ranked relevance scoring — better than keyword search for natural language descriptions like 'write a cold email for a SaaS product' or 'review a Python pull request'.",
+    inputSchema: {
+      task: z.string().describe("Natural language description of what you want to accomplish"),
+      limit: z.number().int().min(1).max(10).optional().describe("Number of suggestions to return (default 5)"),
+    },
+  }, async (args) => suggestSkill(RAW, args));
+
+  // ── build_prompt ─────────────────────────────────────────────────────────────
+  server.registerTool("build_prompt", {
+    description: "Assemble the system prompt and user message for a skill WITHOUT executing it. Use this to get a ready-to-paste prompt for Claude.ai, ChatGPT, or any other AI tool.",
+    inputSchema: {
+      name: z.string().describe("Skill name"),
+      inputs: z.record(z.string(), z.string()).optional().describe(
+        "Key-value pairs for the skill's inputs. Call get_skill first to see available input fields."
+      ),
+    },
+  }, async (args) => buildPrompt(RAW, args));
+
+  // ── get_trending ─────────────────────────────────────────────────────────────
+  server.registerTool("get_trending", {
+    description: "Get the most popular skills based on community usage (views, copies, or runs). Fetches live data from skills.ourinc.com.",
+    inputSchema: {
+      by:    z.enum(["views", "copies", "runs", "downloads"]).optional().describe("Metric to rank by (default: views)"),
+      limit: z.number().int().min(1).max(50).optional().describe("Number of results (default 10)"),
+    },
+  }, async ({ by = "views", limit = 10 }) => {
+    try {
+      const resp = await fetch(`${STATS_API}?by=${by}&limit=${limit}`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const rows = await resp.json();
+      const enriched = rows.map((r, i) => {
+        const skill = RAW.find(s => s.name === r.skill_name);
+        return {
+          rank: i + 1,
+          name: r.skill_name,
+          category: skill?.category || "unknown",
+          description: skill ? cleanDesc(skill.description) : "",
+          url: skill ? skillUrl(skill) : null,
+          [by]: r[by],
+        };
+      });
+      return {
+        content: [{
+          type: "text",
+          text: enriched.length ? JSON.stringify(enriched, null, 2) : "No trending data available yet.",
+        }],
+      };
+    } catch (err) {
+      return {
+        content: [{ type: "text", text: `Could not fetch trending data: ${err.message}` }],
+        isError: true,
+      };
+    }
+  });
+
+  // ── list_related ─────────────────────────────────────────────────────────────
+  server.registerTool("list_related", {
+    description: "Find other skills in the same category as a given skill — useful for discovering alternatives or a full suite of tools for one profession.",
+    inputSchema: {
+      name:  z.string().describe("Skill name"),
+      limit: z.number().int().min(1).max(30).optional().describe("Max results (default 10)"),
+    },
+  }, async (args) => listRelated(RAW, args));
+
   return server;
 }
 
@@ -209,7 +267,7 @@ router.get("/", (req, res) => {
     version: "1.0.0",
     description: `${RAW.length} AI skill tools for every profession.`,
     mcp_endpoint: `${base}/api/mcp`,
-    tools: ["list_skills", "get_skill", "search_skills", "get_categories", "run_skill"],
+    tools: ["list_skills", "get_skill", "search_skills", "get_categories", "suggest_skill", "build_prompt", "get_trending", "list_related", "run_skill"],
     config_example: { mcpServers: { ourinc: { type: "http", url: `${base}/api/mcp` } } },
     docs: `${base}/openapi.json`,
   });

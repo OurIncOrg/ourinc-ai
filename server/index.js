@@ -22,7 +22,10 @@ import skillsRouter from "./routes/skills.js";
 import mcpRouter from "./routes/mcp.js";
 import newsletterRouter from "./routes/newsletter.js";
 import stripeRouter from "./routes/stripe.js";
-import { startCron, runWeeklyNewsletter, runDailyNewsletter } from "./cron.js";
+import newsRouter from "./routes/news.js";
+import learnRouter from "./routes/learn.js";
+import communityRouter from "./routes/community.js";
+import { startCron, runWeeklyNewsletter, runDailyNewsletter, fetchAndIngestNews } from "./cron.js";
 
 const app = express();
 const PORT = process.env.API_PORT || 3001;
@@ -41,6 +44,9 @@ app.use("/api/skills", skillsRouter);
 app.use("/api/mcp", mcpRouter);
 app.use("/api/newsletter", newsletterRouter);
 app.use("/api/stripe", stripeRouter);
+app.use("/api/news", newsRouter);
+app.use("/api/learn", learnRouter);
+app.use("/api/community", communityRouter);
 
 // Manual trigger endpoints for testing (dev only)
 if (process.env.NODE_ENV !== "production") {
@@ -50,6 +56,10 @@ if (process.env.NODE_ENV !== "production") {
   });
   app.post("/api/admin/send-daily", async (req, res) => {
     try { await runDailyNewsletter(); res.json({ ok: true }); }
+    catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post("/api/admin/fetch-news", async (req, res) => {
+    try { const n = await fetchAndIngestNews(); res.json({ ok: true, ingested: n }); }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
 }

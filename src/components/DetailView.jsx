@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import {
   ArrowLeft, ArrowRight, Copy, Check, Download, BookOpen, ListChecks,
   Play, Lightbulb, FileText, Sparkles, ChevronRight, X, Eye, TrendingUp,
+  MessageCircle, Send,
 } from "lucide-react";
 import { CATEGORIES, buildSkillMd, downloadText, composePrompt } from "../lib/helpers.js";
 import { getRelated } from "../lib/related.js";
@@ -205,6 +206,7 @@ export default function DetailView({ skill, tab, setTab, onBack, onSkill, form, 
     { id: "tryit",    label: t("detail.tab_tryit"),    icon: Play },
     { id: "examples", label: t("detail.tab_examples"), icon: Lightbulb },
     { id: "skillmd",  label: t("detail.tab_skillmd"),  icon: FileText },
+    { id: "qa",       label: t("community.title") || "Q&A", icon: MessageCircle },
   ];
 
   const BackIcon = isRTL ? ArrowRight : ArrowLeft;
@@ -267,6 +269,7 @@ export default function DetailView({ skill, tab, setTab, onBack, onSkill, form, 
         {tab === "tryit"    && <TryItTab skill={skill} form={form} setForm={setForm} mods={mods} setMod={setMod} apiKey={apiKey} setApiKey={setApiKey} />}
         {tab === "examples" && <ExamplesTab skill={skill} />}
         {tab === "skillmd"  && <SkillMdTab skill={skill} />}
+        {tab === "qa"       && <SkillQATab skillName={skill.name} />}
       </main>
 
       <RelatedSkills skill={skill} onSkill={onSkill} />
@@ -815,6 +818,139 @@ function SkillMdTab({ skill }) {
         <span className="md-size mono">{Math.round(skill.body.length / 1024)}K</span>
       </div>
       <article className="md-body">{renderMd(skill.body)}</article>
+    </div>
+  );
+}
+
+function SkillQATab({ skillName }) {
+  const { t, lang, isRTL, user, token } = useApp();
+  const [questions, setQuestions] = useState([]);
+  const [loading, setLoading]     = useState(true);
+  const [askBody, setAskBody]     = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [expanded, setExpanded]   = useState({});
+  const [answers, setAnswers]     = useState({});
+  const [answerBody, setAnswerBody] = useState({});
+
+  useEffect(() => {
+    fetch(`${API_BASE}/api/community/questions?skill=${encodeURIComponent(skillName)}&limit=20`)
+      .then(r => r.json())
+      .then(d => { setQuestions(d.questions || []); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, [skillName]);
+
+  const loadAnswers = async (qId) => {
+    if (answers[qId]) return;
+    const res = await fetch(`${API_BASE}/api/community/questions/${qId}`);
+    const data = await res.json();
+    setAnswers(prev => ({ ...prev, [qId]: data.answers || [] }));
+  };
+
+  const toggleQ = (qId) => {
+    setExpanded(prev => { const next = !prev[qId]; if (next) loadAnswers(qId); return { ...prev, [qId]: next }; });
+  };
+
+  const submitQuestion = async () => {
+    if (!askBody.trim() || submitting) return;
+    setSubmitting(true);
+    const res = await fetch(`${API_BASE}/api/community/questions`, {
+      method: "POST",
+      headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ body: askBody.trim(), skill_name: skillName, lang }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setQuestions(prev => [{ id: data.id, body: askBody.trim(), author_name: user.name, created_at: new Date().toISOString(), answer_count: 0 }, ...prev]);
+      setAskBody("");
+    }
+    setSubmitting(false);
+  };
+
+  const submitAnswer = async (qId) => {
+    const body = answerBody[qId];
+    if (!body?.trim() || submitting) return;
+    setSubmitting(true);
+    const res = await fetch(`${API_BASE}/api/community/questions/${qId}/answers`, {
+      method: "POST",
+      headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ body: body.trim(), lang }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setAnswers(prev => ({ ...prev, [qId]: [...(prev[qId] || []), { id: data.id, body: body.trim(), author_name: user.name, created_at: new Date().toISOString(), accepted: 0 }] }));
+      setAnswerBody(prev => ({ ...prev, [qId]: "" }));
+      setQuestions(prev => prev.map(q => q.id === qId ? { ...q, answer_count: (q.answer_count || 0) + 1 } : q));
+    }
+    setSubmitting(false);
+  };
+
+  return (
+    <div className="tab skill-qa" dir={isRTL ? "rtl" : "ltr"}>
+      <div className="skill-qa-head">
+        <span className="skill-qa-title">{t("community.title")}</span>
+        <span className="skill-qa-count">{t("community.questions").replace("{n}", questions.length)}</span>
+      </div>
+
+      {token ? (
+        <div className="skill-qa-ask">
+          <textarea
+            className="ff-input skill-qa-input"
+            placeholder={t("community.ask_placeholder")}
+            value={askBody}
+            onChange={e => setAskBody(e.target.value)}
+            rows={2}
+            dir={isRTL ? "rtl" : "ltr"}
+          />
+          <button className="email-capture-btn skill-qa-btn" onClick={submitQuestion} disabled={!askBody.trim() || submitting}>
+            {submitting ? <span className="run-spinner" /> : <Send size={12} strokeWidth={2} />}
+            {t("community.submit_question")}
+          </button>
+        </div>
+      ) : (
+        <p className="skill-qa-login">{t("community.login_to_ask")}</p>
+      )}
+
+      {loading ? <div className="qa-loading"><span className="run-spinner" /></div>
+        : questions.length === 0 ? <p className="qa-no-answers">{t("community.no_questions")}</p>
+        : questions.map(q => (
+          <div key={q.id} className="skill-qa-item">
+            <div className="skill-qa-q" onClick={() => toggleQ(q.id)}>
+              <span className="skill-qa-q-body">{q.body}</span>
+              <div className="skill-qa-q-meta">
+                <span>{q.author_name}</span>
+                <span className="qa-count"><MessageCircle size={10} strokeWidth={1.5} /> {q.answer_count || 0}</span>
+                <ChevronRight size={12} strokeWidth={2} className={`skill-qa-chevron ${expanded[q.id] ? "is-open" : ""}`} />
+              </div>
+            </div>
+            {expanded[q.id] && (
+              <div className="skill-qa-answers">
+                {(answers[q.id] || []).map(a => (
+                  <div key={a.id} className={`skill-qa-answer ${a.accepted ? "is-accepted" : ""}`}>
+                    {a.accepted && <span className="skill-qa-accepted"><Check size={10} strokeWidth={2.5} /> {t("community.accepted")}</span>}
+                    <p>{a.body}</p>
+                    <small>{a.author_name}</small>
+                  </div>
+                ))}
+                {token && (
+                  <div className="skill-qa-reply">
+                    <textarea
+                      className="ff-input skill-qa-input"
+                      placeholder={t("community.answer_placeholder")}
+                      value={answerBody[q.id] || ""}
+                      onChange={e => setAnswerBody(prev => ({ ...prev, [q.id]: e.target.value }))}
+                      rows={2}
+                      dir={isRTL ? "rtl" : "ltr"}
+                    />
+                    <button className="email-capture-btn" onClick={() => submitAnswer(q.id)} disabled={!answerBody[q.id]?.trim()}>
+                      {t("community.submit_answer")}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ))
+      }
     </div>
   );
 }

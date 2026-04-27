@@ -33,16 +33,17 @@
   "homepage": "https://skills.ourinc.com",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ourinc/ai-skills.git",
+    "url": "https://github.com/OurIncOrg/ourinc-ai.git",
     "directory": "packages/mcp-skills"
   },
   "bugs": {
-    "url": "https://github.com/ourinc/ai-skills/issues"
+    "url": "https://github.com/OurIncOrg/ourinc-ai/issues"
   },
   "engines": {
     "node": ">=18.0.0"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.91.1",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "zod": "^3.25.0"
   }

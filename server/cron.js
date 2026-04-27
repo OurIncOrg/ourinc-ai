@@ -2,6 +2,7 @@ import cron from "node-cron";
 import db from "./db.js";
 import { generateIssue } from "./services/newsletter-generator.js";
 import { sendNewsletterIssue } from "./services/newsletter-sender.js";
+import { fetchAndIngestNews } from "./services/news-fetcher.js";
 
 // Skills available for newsletter rotation — sourced from the live skill index
 const NEWSLETTER_SKILLS = [
@@ -138,18 +139,24 @@ async function runDailyNewsletter() {
 
 export function startCron() {
   if (!process.env.ANTHROPIC_API_KEY) {
-    console.warn("⚠️  ANTHROPIC_API_KEY not set — newsletter cron disabled");
+    console.warn("⚠️  ANTHROPIC_API_KEY not set — newsletter + news cron disabled");
     return;
   }
 
-  // Weekly: every Tuesday at 4:00 AM UTC (= 7:00 AM Riyadh, UTC+3)
+  // News: every 6 hours — 6am, 12pm, 6pm, 12am UTC
+  cron.schedule("0 0,6,12,18 * * *", async () => {
+    console.log("📡  News fetch job starting…");
+    try { await fetchAndIngestNews(); }
+    catch (e) { console.error("News fetch error:", e.message); }
+  }, { timezone: "UTC" });
+
+  // Weekly newsletter: every Tuesday at 4:00 AM UTC (= 7:00 AM Riyadh, UTC+3)
   cron.schedule("0 4 * * 2", runWeeklyNewsletter, { timezone: "UTC" });
 
-  // Daily: every day at 4:30 AM UTC for paid subscribers
+  // Daily newsletter: every day at 4:30 AM UTC for paid subscribers
   cron.schedule("30 4 * * *", runDailyNewsletter, { timezone: "UTC" });
 
-  console.log("⏰  Newsletter cron scheduled (weekly Tue 07:00 Riyadh, daily 07:30 for paid)");
+  console.log("⏰  Cron scheduled — news (6h), newsletter weekly Tue 07:00 Riyadh, daily 07:30 paid");
 }
 
-// Allow manual trigger via HTTP for testing
-export { runWeeklyNewsletter, runDailyNewsletter };
+export { runWeeklyNewsletter, runDailyNewsletter, fetchAndIngestNews };

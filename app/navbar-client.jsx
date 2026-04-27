@@ -16,6 +16,10 @@ export default function NavbarClient() {
     : pathname === "/references"           ? "references"
     : pathname.startsWith("/references/")  ? "reference-detail"
     : pathname === "/analytics"            ? "stats"
+    : pathname === "/news"                 ? "news"
+    : pathname === "/learn"                ? "learn"
+    : pathname.startsWith("/learn/")       ? "learn"
+    : pathname === "/community"            ? "community"
     : "home";
 
   return (
@@ -26,6 +30,9 @@ export default function NavbarClient() {
       onBlog={() => router.push("/blog")}
       onRefs={() => router.push("/references")}
       onStats={() => router.push("/analytics")}
+      onNews={() => router.push("/news")}
+      onLearn={() => router.push("/learn")}
+      onCommunity={() => router.push("/community")}
       currentView={currentView}
     />
   );

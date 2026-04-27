@@ -1,11 +1,89 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Copy, Check, Clock, Calendar, Tag } from "lucide-react";
+import { ArrowLeft, ArrowRight, Copy, Check, Clock, Calendar, Tag, Send, MessageCircle } from "lucide-react";
 import { useApp } from "../../lib/useApp.js";
 import { BLOG_POSTS, BLOG_CATEGORIES, BLOG_AUTHORS } from "../../data/blog.js";
 import { renderMd } from "../../lib/markdown.jsx";
 import BlogCard from "./BlogCard.jsx";
+
+const API_BASE = "http://localhost:3001";
+
+function BlogComments({ slug }) {
+  const { t, lang, isRTL, user, token } = useApp();
+  const [comments, setComments] = useState([]);
+  const [body, setBody]         = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/api/community/comments/${encodeURIComponent(slug)}`)
+      .then(r => r.json())
+      .then(d => setComments(Array.isArray(d) ? d : []))
+      .catch(() => {});
+  }, [slug]);
+
+  const submit = async () => {
+    if (!body.trim() || submitting) return;
+    setSubmitting(true);
+    const res = await fetch(`${API_BASE}/api/community/comments/${encodeURIComponent(slug)}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ body: body.trim(), lang }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setComments(prev => [...prev, { id: data.id, body: body.trim(), author_name: user.name, created_at: new Date().toISOString(), replies: [] }]);
+      setBody("");
+    }
+    setSubmitting(false);
+  };
+
+  return (
+    <div className="blog-comments" dir={isRTL ? "rtl" : "ltr"}>
+      <h3 className="blog-comments-title">
+        <MessageCircle size={16} strokeWidth={1.5} />
+        {t("comments.title")} ({comments.length})
+      </h3>
+
+      {comments.length === 0 && <p className="blog-comments-empty">{t("comments.no_comments")}</p>}
+
+      {comments.map(c => (
+        <div key={c.id} className="blog-comment">
+          <div className="blog-comment-meta">
+            <strong>{c.author_name}</strong>
+            <span>{new Date(c.created_at).toLocaleDateString()}</span>
+          </div>
+          <p className="blog-comment-body">{c.body}</p>
+          {c.replies?.map(r => (
+            <div key={r.id} className="blog-comment blog-comment-reply">
+              <div className="blog-comment-meta"><strong>{r.author_name}</strong></div>
+              <p className="blog-comment-body">{r.body}</p>
+            </div>
+          ))}
+        </div>
+      ))}
+
+      {token ? (
+        <div className="blog-comment-form">
+          <textarea
+            className="ff-input blog-comment-input"
+            placeholder={t("comments.placeholder")}
+            value={body}
+            onChange={e => setBody(e.target.value)}
+            rows={3}
+            dir={isRTL ? "rtl" : "ltr"}
+          />
+          <button className="blog-comment-btn" onClick={submit} disabled={!body.trim() || submitting}>
+            {submitting ? <span className="run-spinner" /> : <Send size={13} strokeWidth={2} />}
+            {t("comments.submit")}
+          </button>
+        </div>
+      ) : (
+        <p className="blog-comments-login">{t("comments.login_to_comment")}</p>
+      )}
+    </div>
+  );
+}
 
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
@@ -228,6 +306,11 @@ export default function BlogPost({ slug, onBack, onPost, onTag, extraPosts = [] 
           </div>
         </div>
       )}
+
+      {/* Comments */}
+      <div className="blog-container">
+        <BlogComments slug={slug} />
+      </div>
     </div>
   );
 }
